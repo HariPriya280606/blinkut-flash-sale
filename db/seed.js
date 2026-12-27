@@ -29,7 +29,13 @@ const PRODUCTS = [
 async function seed() {
   const connectionString =
     process.env.DATABASE_URL || 'postgres://blinkut:blinkut_pass@localhost:5432/blinkut';
-  const pool = new Pool({ connectionString });
+  const useSsl =
+    process.env.PG_SSL === 'true' ||
+    /sslmode=require|neon\.tech/i.test(connectionString);
+  const pool = new Pool({
+    connectionString,
+    ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
   const storeCount = Number.parseInt(process.env.SEED_STORE_COUNT || '500', 10);
   const unitsPerStoreProduct = Number.parseInt(process.env.SEED_UNITS_PER_SKU || '5', 10); // 500 * 20 * 5 = 50,000 exact units!
 

@@ -148,6 +148,64 @@ async function getOutboxStatus() {
   return { checked_at: new Date().toISOString(), services: results };
 }
 
+function parsePromTextSummary(text) {
+  const summary = {
+    http_requests_total: 0,
+    http_errors_4xx_5xx: 0,
+    metrics: {},
+  };
+  const tracked = [
+    'inventory_oversell_count',
+    'inventory_outbox_pending_count',
+    'inventory_reservations_total',
+    'checkout_orders_total',
+    'payments_processed_total',
+    'gateway_load_shed_total',
+    'notifications_sent_total',
+    'catalog_cache_hits_total',
+  ];
+
+  for (const rawLine of text.split('\n')) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const match = line.match(/^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)$/);
+    if (!match) continue;
+    const [, name, labels = '', valueStr] = match;
+    const val = Number(valueStr);
+    if (Number.isNaN(val)) continue;
+
+    if (name === 'http_requests_total') {
+      summary.http_requests_total += val;
+      if (/status_code="[45]\d\d"/.test(labels)) {
+        summary.http_errors_4xx_5xx += val;
+      }
+    } else if (tracked.includes(name)) {
+      summary.metrics[name] = (summary.metrics[name] || 0) + val;
+    }
+  }
+  return summary;
+}
+
+async function scrapeLiveMetrics() {
+  const scraped = await Promise.all(
+    SERVICES.map(async (svc) => {
+      try {
+        const resp = await fetchWithTimeout(`${svc.url}/metrics`, {}, 5000);
+        if (!resp.ok) return { service: svc.name, ok: false, status_code: resp.status };
+        const text = await resp.text();
+        return { service: svc.name, ok: true, ...parsePromTextSummary(text) };
+      } catch (err) {
+        return { service: svc.name, ok: false, error: err.message };
+      }
+    })
+  );
+  return {
+    source: 'direct_service_scrape',
+    scraped_at: new Date().toISOString(),
+    services: scraped,
+  };
+}
+
 async function analyzeIncident(question) {
   const [
     health,
@@ -168,6 +226,8 @@ async function analyzeIncident(question) {
     queryPrometheus('sum by (outcome) (checkout_orders_total)'),
     queryPrometheus('sum by (outcome) (payments_processed_total)'),
   ]);
+
+  const directMetrics = !errRateProm.ok ? await scrapeLiveMetrics() : null;
 
   const errorLogs = searchLogs({ level: 'error', limit: 30 });
   const warnLogs = searchLogs({ level: 'warn', limit: 30 });
@@ -224,6 +284,16 @@ async function analyzeIncident(question) {
       .map((r) => `${r.metric.reason}: ${Number(r.value[1]).toFixed(2)} req/s`)
       .join(', ');
     findings.push(`Gateway load shedding active: ${shed}.`);
+  }
+
+  if (directMetrics) {
+    const liveSummary = directMetrics.services
+      .filter((s) => s.ok)
+      .map((s) => `${s.service}: reqs=${s.http_requests_total}, 4xx/5xx=${s.http_errors_4xx_5xx}`)
+      .join('; ');
+    if (liveSummary) {
+      findings.push(`Direct /metrics scrape (Prometheus unavailable): ${liveSummary}.`);
+    }
   }
 
   // Optional LLM synthesis if API key is explicitly provided
@@ -288,6 +358,7 @@ async function analyzeIncident(question) {
         checkout_orders: checkoutProm,
         payments_processed: paymentProm,
       },
+      direct_metrics_fallback: directMetrics,
       logs: {
         error_count: errorLogs.entries?.length || 0,
         warn_count: warnLogs.entries?.length || 0,
@@ -307,5 +378,6 @@ module.exports = {
   getServiceHealth,
   checkOversellInvariant,
   getOutboxStatus,
+  scrapeLiveMetrics,
   analyzeIncident,
 };

@@ -3,11 +3,13 @@ const { envString } = require('./config');
 
 function createRedisClient(logger, options = {}) {
   const redisUrl = envString('REDIS_URL', 'redis://localhost:6379');
+  const isTls = redisUrl.startsWith('rediss://');
   const client = new Redis(redisUrl, {
     maxRetriesPerRequest: 2,
     enableReadyCheck: true,
+    ...(isTls ? { tls: { rejectUnauthorized: false } } : {}),
     retryStrategy(times) {
-      return Math.min(times * 100, 2000);
+      return Math.min(times * 200, 5000);
     },
     ...options,
   });

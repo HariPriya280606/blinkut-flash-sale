@@ -1,0 +1,15 @@
+node_modules/
+frontend/node_modules/
+frontend/dist/
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+logs/
+*.log
+coverage/
+load-tests/results/
+ss/
+.DS_Store
+Thumbs.db

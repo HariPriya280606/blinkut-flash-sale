@@ -5,6 +5,7 @@ const {
   createMetrics,
   createPool,
   checkDatabase,
+  isKafkaEnabled,
   createKafkaClient,
   startIdempotentConsumer,
   TOPICS,
@@ -17,7 +18,7 @@ const {
 } = require('@blinkut/shared');
 
 const SERVICE_NAME = 'notification-worker';
-const PORT = envInt('NOTIFICATION_WORKER_PORT', 3005);
+const PORT = envInt('PORT', envInt('NOTIFICATION_WORKER_PORT', 3005));
 
 const logger = createLogger(SERVICE_NAME);
 const metrics = createMetrics(SERVICE_NAME);
@@ -96,6 +97,10 @@ function buildNotification(event) {
 }
 
 async function startConsumer() {
+  if (!isKafkaEnabled()) {
+    logger.info('KAFKA_ENABLED=false; Notification Kafka consumer paused');
+    return;
+  }
   const kafka = createKafkaClient(SERVICE_NAME);
   try {
     consumerHandle = await startIdempotentConsumer({

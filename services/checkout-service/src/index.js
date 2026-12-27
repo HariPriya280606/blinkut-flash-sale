@@ -9,6 +9,7 @@ const {
   createPool,
   withTransaction,
   checkDatabase,
+  isKafkaEnabled,
   createKafkaClient,
   startOutboxPublisher,
   startIdempotentConsumer,
@@ -25,7 +26,7 @@ const {
 } = require('@blinkut/shared');
 
 const SERVICE_NAME = 'checkout-service';
-const PORT = envInt('CHECKOUT_SERVICE_PORT', 3003);
+const PORT = envInt('PORT', envInt('CHECKOUT_SERVICE_PORT', 3003));
 const INVENTORY_URL = envString('INVENTORY_SERVICE_URL', 'http://localhost:3002');
 const CATALOG_URL = envString('CATALOG_SERVICE_URL', 'http://localhost:3001');
 const PAYMENT_URL = envString('PAYMENT_SERVICE_URL', 'http://localhost:3004');
@@ -699,6 +700,10 @@ let kafkaProducer = null;
 let consumerHandle = null;
 
 async function startWorkers() {
+  if (!isKafkaEnabled()) {
+    logger.info('KAFKA_ENABLED=false; Checkout Kafka workers paused (signed payment webhooks still drive Saga completion)');
+    return;
+  }
   try {
     const kafka = createKafkaClient(SERVICE_NAME);
     kafkaProducer = kafka.producer({ idempotent: true });

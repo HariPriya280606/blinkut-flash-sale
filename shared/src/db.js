@@ -1,5 +1,13 @@
 const { Pool } = require('pg');
-const { envString, envInt } = require('./config');
+const { envString, envInt, envBool } = require('./config');
+
+function shouldUseSsl(connectionString = '') {
+  if (process.env.PG_SSL !== undefined && process.env.PG_SSL !== '') {
+    return envBool('PG_SSL', false);
+  }
+  const lower = String(connectionString).toLowerCase();
+  return lower.includes('sslmode=require') || lower.includes('neon.tech');
+}
 
 function createPool(options = {}) {
   const connectionString = envString('DATABASE_URL');
@@ -13,11 +21,16 @@ function createPool(options = {}) {
         database: envString('PGDATABASE', 'blinkut'),
       };
 
+  const ssl = shouldUseSsl(connectionString)
+    ? { rejectUnauthorized: false }
+    : undefined;
+
   const pool = new Pool({
     ...poolConfig,
+    ...(ssl ? { ssl } : {}),
     max: options.max || envInt('PG_POOL_MAX', 20),
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: envInt('PG_CONNECTION_TIMEOUT_MS', 10000),
     ...options,
   });
 
@@ -55,4 +68,5 @@ module.exports = {
   createPool,
   withTransaction,
   checkDatabase,
+  shouldUseSsl,
 };

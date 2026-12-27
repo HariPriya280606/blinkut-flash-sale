@@ -15,11 +15,12 @@ const {
   getServiceHealth,
   checkOversellInvariant,
   getOutboxStatus,
+  scrapeLiveMetrics,
   analyzeIncident,
 } = require('./tools');
 
 const SERVICE_NAME = 'ai-ops';
-const PORT = envInt('AIOPS_SERVICE_PORT', 3006);
+const PORT = envInt('PORT', envInt('AIOPS_SERVICE_PORT', 3006));
 
 const logger = createLogger(SERVICE_NAME);
 const metrics = createMetrics(SERVICE_NAME);
@@ -39,6 +40,10 @@ app.get('/ready', (_req, res) => {
 });
 
 app.get('/metrics', metrics.metricsHandler);
+
+app.get('/metrics/summary', asyncHandler(async (_req, res) => {
+  res.json(await scrapeLiveMetrics());
+}));
 
 app.get('/tools', (_req, res) => {
   res.json({

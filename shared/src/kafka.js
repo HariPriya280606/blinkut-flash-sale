@@ -1,6 +1,10 @@
 const { Kafka, logLevel } = require('kafkajs');
-const { envString } = require('./config');
+const { envString, envBool } = require('./config');
 const { validateEventEnvelope } = require('./events');
+
+function isKafkaEnabled() {
+  return envBool('KAFKA_ENABLED', true);
+}
 
 function createKafkaClient(clientId) {
   const brokers = envString('KAFKA_BROKERS', 'localhost:19092')
@@ -8,7 +12,12 @@ function createKafkaClient(clientId) {
     .map((b) => b.trim())
     .filter(Boolean);
 
-  return new Kafka({
+  const sslEnabled = envBool('KAFKA_SSL', false);
+  const saslMechanism = envString('KAFKA_SASL_MECHANISM', '').trim().toLowerCase();
+  const saslUsername = envString('KAFKA_SASL_USERNAME', '');
+  const saslPassword = envString('KAFKA_SASL_PASSWORD', '');
+
+  const config = {
     clientId: clientId || envString('KAFKA_CLIENT_ID', 'blinkut'),
     brokers,
     logLevel: logLevel.WARN,
@@ -16,7 +25,21 @@ function createKafkaClient(clientId) {
       initialRetryTime: 250,
       retries: 8,
     },
-  });
+  };
+
+  if (sslEnabled) {
+    config.ssl = true;
+  }
+
+  if (saslMechanism && saslUsername && saslPassword) {
+    config.sasl = {
+      mechanism: saslMechanism, // scram-sha-256 | scram-sha-512 | plain
+      username: saslUsername,
+      password: saslPassword,
+    };
+  }
+
+  return new Kafka(config);
 }
 
 async function ensureTopics(kafka, topics, numPartitions = 6) {
@@ -170,6 +193,7 @@ async function publishToDlq(producer, dlqTopic, sourceTopic, originalPayload, er
 }
 
 module.exports = {
+  isKafkaEnabled,
   createKafkaClient,
   ensureTopics,
   startIdempotentConsumer,

@@ -31,7 +31,8 @@ const {
 } = require('./spikeProtection');
 
 const SERVICE_NAME = 'api-gateway';
-const PORT = envInt('API_GATEWAY_PORT', 3000);
+const PORT = envInt('PORT', envInt('API_GATEWAY_PORT', 3000));
+const CORS_ORIGIN = envString('CORS_ORIGIN', '*');
 const CATALOG_URL = envString('CATALOG_SERVICE_URL', 'http://localhost:3001');
 const INVENTORY_URL = envString('INVENTORY_SERVICE_URL', 'http://localhost:3002');
 const CHECKOUT_URL = envString('CHECKOUT_SERVICE_URL', 'http://localhost:3003');
@@ -92,7 +93,10 @@ function requireAuth(req, res, next) {
 }
 
 const app = express();
-app.use(cors());
+const allowedOrigins = CORS_ORIGIN === '*'
+  ? '*'
+  : CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
+app.use(cors({ origin: allowedOrigins }));
 app.use(correlationMiddleware);
 app.use(metrics.middleware);
 app.use(requestLoggingMiddleware(logger));
@@ -205,7 +209,7 @@ app.post('/api/auth/guest', (req, res) => {
 
 app.get('/api/stores', globalRateLimit, asyncHandler(async (req, res) => {
   const qs = new URLSearchParams(req.query).toString();
-  const resp = await fetchWithTimeout(`${CATALOG_URL}/stores${qs ? `?${qs}` : ''}`, {}, 4000);
+  const resp = await fetchWithTimeout(`${CATALOG_URL}/stores${qs ? `?${qs}` : ''}`, {}, DOWNSTREAM_TIMEOUT_MS);
   const data = await resp.json();
   res.status(resp.status).json(data);
 }));
@@ -216,7 +220,7 @@ app.get('/api/stores/:storeId/products', globalRateLimit, asyncHandler(async (re
     const resp = await fetchWithTimeout(
       `${CATALOG_URL}/stores/${encodeURIComponent(req.params.storeId)}/products`,
       { headers: { 'x-correlation-id': req.correlationId } },
-      4000
+      DOWNSTREAM_TIMEOUT_MS
     );
     const data = await resp.json();
     return res.status(resp.status).json(data);
@@ -403,14 +407,21 @@ app.get('/api/orders', requireAuth, globalRateLimit, asyncHandler(async (req, re
 }));
 
 app.get('/api/notifications', requireAuth, asyncHandler(async (req, res) => {
-  const resp = await fetchWithTimeout(`${NOTIFICATION_URL}/internal/notifications`, { headers: internalHeaders(req) }, 4000);
+  const resp = await fetchWithTimeout(`${NOTIFICATION_URL}/internal/notifications`, { headers: internalHeaders(req) }, DOWNSTREAM_TIMEOUT_MS);
   const data = await resp.json();
   return res.status(resp.status).json(data);
 }));
 
 // Live zero-oversell audit endpoint
 app.get('/api/audit/oversell', asyncHandler(async (req, res) => {
-  const resp = await fetchWithTimeout(`${INVENTORY_URL}/internal/audit/oversell`, { headers: internalHeaders(req) }, 4000);
+  const resp = await fetchWithTimeout(`${INVENTORY_URL}/internal/audit/oversell`, { headers: internalHeaders(req) }, DOWNSTREAM_TIMEOUT_MS);
+  const data = await resp.json();
+  return res.status(resp.status).json(data);
+}));
+
+// Live aggregated metrics summary (works without Prometheus server on free hosting)
+app.get('/api/aiops/metrics', asyncHandler(async (req, res) => {
+  const resp = await fetchWithTimeout(`${AIOPS_URL}/metrics/summary`, { headers: { 'x-correlation-id': req.correlationId } }, DOWNSTREAM_TIMEOUT_MS);
   const data = await resp.json();
   return res.status(resp.status).json(data);
 }));
@@ -424,7 +435,7 @@ app.post('/api/aiops/ask', asyncHandler(async (req, res) => {
       headers: { 'Content-Type': 'application/json', 'x-correlation-id': req.correlationId },
       body: JSON.stringify(req.body || {}),
     },
-    15000
+    Math.max(15000, DOWNSTREAM_TIMEOUT_MS)
   );
   const data = await resp.json();
   return res.status(resp.status).json(data);
@@ -493,6 +504,11 @@ app.post('/api/eval/setup', asyncHandler(async (req, res) => {
 app.use(createErrorHandler(logger));
 
 const server = app.listen(PORT, () => {
+  if (process.env.NODE_ENV === 'production') {
+    if (!process.env.JWT_SECRET) logger.warn('JWT_SECRET is not set; using development fallback secret');
+    if (!process.env.INTERNAL_API_KEY) logger.warn('INTERNAL_API_KEY is not set; using development fallback key');
+    if (!process.env.PAYMENT_WEBHOOK_SECRET) logger.warn('PAYMENT_WEBHOOK_SECRET is not set; using development fallback secret');
+  }
   logger.info({ port: PORT, eval_enabled: ENABLE_EVAL_ENDPOINTS }, `${SERVICE_NAME} listening`);
 });
 

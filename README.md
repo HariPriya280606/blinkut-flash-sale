@@ -272,8 +272,29 @@ k6 run -e BASE_URL=http://localhost:3000 -e TARGET_RPS=3000 -e INITIAL_STOCK=100
 
 ## 16. Deployment Instructions
 
-For production deployments:
-1. Set `ENABLE_EVAL_ENDPOINTS=false` (disables `POST /api/eval/setup` with `404`).
+### Cloud Deployment (Free Hosting: Vercel + Render + Neon + Upstash + Redpanda)
+
+See **[ARCHITECTURE.md](ARCHITECTURE.md)** for the full cloud deployment topology, service communication flow, free-tier limitations, and monitoring alternatives.
+
+Deployment configuration files included:
+- **`render.yaml`**: Render Blueprint defining all 7 Docker web services (`dockerContext: .`, `healthCheckPath: /health`, `plan: free`).
+- **`frontend/vercel.json`**: Vercel SPA routing & security headers for the Vite build.
+- **`.dockerignore`**: Excludes `node_modules`, `.env`, `.git`, logs, and screenshots from Render Docker build contexts.
+
+High-level deployment order:
+1. Create **Neon** PostgreSQL database → run migrations & seed once from your terminal:
+   ```bash
+   DATABASE_URL="<neon-url>" PG_SSL=true node db/migrate.js
+   DATABASE_URL="<neon-url>" PG_SSL=true node db/seed.js
+   ```
+2. Create **Upstash Redis** database (`rediss://...`).
+3. Create **Redpanda Cloud Serverless** cluster + topics (`inventory.events`, `orders.events`, `payments.events`, `dlq.catalog`, `dlq.checkout`, `dlq.notifications`) — or set `KAFKA_ENABLED=false` temporarily (outbox rows remain safely queued as `PENDING` in PostgreSQL while signed HTTPS webhooks still drive Saga completion).
+4. Deploy backend Docker services on **Render** (`inventory`, `catalog`, `payment`, `checkout`, `notification-worker`, `ai-ops`, `api-gateway`), setting secrets & deployed HTTPS service URLs in Render Dashboard (never in Git).
+5. Deploy `frontend/` on **Vercel** with `VITE_API_BASE_URL` pointing to your Render `api-gateway` URL, then update `CORS_ORIGIN` on `api-gateway` to your Vercel domain.
+6. Verify `/health` on each Render service, `/api/docs`, `/api/audit/oversell`, and `/api/aiops/metrics`.
+
+### Production Hardening Checklist
+1. Keep `ENABLE_EVAL_ENDPOINTS=false` (disables `POST /api/eval/setup` with `404`).
 2. Rotate `JWT_SECRET`, `INTERNAL_API_KEY`, `PAYMENT_WEBHOOK_SECRET`, and `PGPASSWORD` via a secret manager.
 3. Run PostgreSQL in HA mode with primary/replica + PgBouncer transaction pooling.
 4. Run Redpanda/Kafka with replication factor `3` and `min.insync.replicas=2`.

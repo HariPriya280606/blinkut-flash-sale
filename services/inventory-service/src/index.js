@@ -6,6 +6,7 @@ const {
   createMetrics,
   createPool,
   checkDatabase,
+  isKafkaEnabled,
   createKafkaClient,
   startOutboxPublisher,
   replayOutboxEvents,
@@ -27,7 +28,7 @@ const {
 } = require('./inventoryRepo');
 
 const SERVICE_NAME = 'inventory-service';
-const PORT = envInt('INVENTORY_SERVICE_PORT', 3002);
+const PORT = envInt('PORT', envInt('INVENTORY_SERVICE_PORT', 3002));
 const RESERVATION_TTL_SECONDS = envInt('RESERVATION_TTL_SECONDS', 300);
 const EXPIRATION_SCAN_INTERVAL_MS = envInt('EXPIRATION_SCAN_INTERVAL_MS', 5000);
 const EXPIRATION_BATCH_SIZE = envInt('EXPIRATION_BATCH_SIZE', 100);
@@ -286,6 +287,10 @@ async function startWorkers() {
   auditTimer.unref();
 
   // 3. Outbox Publisher to Kafka/Redpanda
+  if (!isKafkaEnabled()) {
+    logger.info('KAFKA_ENABLED=false; outbox events remain safely queued as PENDING in PostgreSQL');
+    return;
+  }
   try {
     const kafka = createKafkaClient(SERVICE_NAME);
     kafkaProducer = kafka.producer({ idempotent: true });

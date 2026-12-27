@@ -11,6 +11,7 @@ const {
   createPool,
   withTransaction,
   checkDatabase,
+  isKafkaEnabled,
   createKafkaClient,
   startOutboxPublisher,
   replayOutboxEvents,
@@ -26,7 +27,7 @@ const {
 } = require('@blinkut/shared');
 
 const SERVICE_NAME = 'payment-service';
-const PORT = envInt('PAYMENT_SERVICE_PORT', 3004);
+const PORT = envInt('PORT', envInt('PAYMENT_SERVICE_PORT', 3004));
 const WEBHOOK_SECRET = envString('PAYMENT_WEBHOOK_SECRET', 'whsec_aiopen_r2_test');
 const GATEWAY_URL = envString('API_GATEWAY_URL', 'http://localhost:3000');
 const PAYMENT_FAILURE_RATE = envFloat('PAYMENT_FAILURE_RATE', 0.0);
@@ -432,6 +433,10 @@ let outboxWorker = null;
 let kafkaProducer = null;
 
 async function startWorkers() {
+  if (!isKafkaEnabled()) {
+    logger.info('KAFKA_ENABLED=false; Payment outbox events remain queued as PENDING (signed webhooks still delivered via HTTPS)');
+    return;
+  }
   try {
     const kafka = createKafkaClient(SERVICE_NAME);
     kafkaProducer = kafka.producer({ idempotent: true });

@@ -1,0 +1,251 @@
+# Render Blueprint for Blinkut Flash Sale (Free Tier)
+# Note: All secret values and cross-service URLs use sync: false so you fill
+# them in securely inside the Render Dashboard — NEVER commit real secrets here.
+
+services:
+  - type: web
+    name: blinkut-inventory-service
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./services/inventory-service/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PG_POOL_MAX
+        value: "5"
+      - key: PG_SSL
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: ENABLE_EVAL_ENDPOINTS
+        value: "false"
+      - key: RESERVATION_TTL_SECONDS
+        value: "300"
+      - key: KAFKA_ENABLED
+        value: "true"
+      - key: KAFKA_BROKERS
+        sync: false
+      - key: KAFKA_SSL
+        value: "true"
+      - key: KAFKA_SASL_MECHANISM
+        value: scram-sha-256
+      - key: KAFKA_SASL_USERNAME
+        sync: false
+      - key: KAFKA_SASL_PASSWORD
+        sync: false
+
+  - type: web
+    name: blinkut-catalog-service
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./services/catalog-service/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PG_POOL_MAX
+        value: "5"
+      - key: PG_SSL
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: KAFKA_ENABLED
+        value: "true"
+      - key: KAFKA_BROKERS
+        sync: false
+      - key: KAFKA_SSL
+        value: "true"
+      - key: KAFKA_SASL_MECHANISM
+        value: scram-sha-256
+      - key: KAFKA_SASL_USERNAME
+        sync: false
+      - key: KAFKA_SASL_PASSWORD
+        sync: false
+
+  - type: web
+    name: blinkut-payment-service
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./services/payment-service/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PG_POOL_MAX
+        value: "5"
+      - key: PG_SSL
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: API_GATEWAY_URL
+        sync: false
+      - key: PAYMENT_WEBHOOK_TIMEOUT_MS
+        value: "30000"
+      - key: PAYMENT_FAILURE_RATE
+        value: "0.0"
+      - key: PAYMENT_MIN_DELAY_MS
+        value: "50"
+      - key: PAYMENT_MAX_DELAY_MS
+        value: "250"
+      - key: KAFKA_ENABLED
+        value: "true"
+      - key: KAFKA_BROKERS
+        sync: false
+      - key: KAFKA_SSL
+        value: "true"
+      - key: KAFKA_SASL_MECHANISM
+        value: scram-sha-256
+      - key: KAFKA_SASL_USERNAME
+        sync: false
+      - key: KAFKA_SASL_PASSWORD
+        sync: false
+
+  - type: web
+    name: blinkut-checkout-service
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./services/checkout-service/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PG_POOL_MAX
+        value: "5"
+      - key: PG_SSL
+        value: "true"
+      - key: DOWNSTREAM_TIMEOUT_MS
+        value: "45000"
+      - key: DATABASE_URL
+        sync: false
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: CATALOG_SERVICE_URL
+        sync: false
+      - key: INVENTORY_SERVICE_URL
+        sync: false
+      - key: PAYMENT_SERVICE_URL
+        sync: false
+      - key: KAFKA_ENABLED
+        value: "true"
+      - key: KAFKA_BROKERS
+        sync: false
+      - key: KAFKA_SSL
+        value: "true"
+      - key: KAFKA_SASL_MECHANISM
+        value: scram-sha-256
+      - key: KAFKA_SASL_USERNAME
+        sync: false
+      - key: KAFKA_SASL_PASSWORD
+        sync: false
+
+  - type: web
+    name: blinkut-notification-worker
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./services/notification-worker/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PG_POOL_MAX
+        value: "5"
+      - key: PG_SSL
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: KAFKA_ENABLED
+        value: "true"
+      - key: KAFKA_BROKERS
+        sync: false
+      - key: KAFKA_SSL
+        value: "true"
+      - key: KAFKA_SASL_MECHANISM
+        value: scram-sha-256
+      - key: KAFKA_SASL_USERNAME
+        sync: false
+      - key: KAFKA_SASL_PASSWORD
+        sync: false
+
+  - type: web
+    name: blinkut-ai-ops
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./services/ai-ops/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: API_GATEWAY_URL
+        sync: false
+      - key: CATALOG_SERVICE_URL
+        sync: false
+      - key: INVENTORY_SERVICE_URL
+        sync: false
+      - key: CHECKOUT_SERVICE_URL
+        sync: false
+      - key: PAYMENT_SERVICE_URL
+        sync: false
+      - key: NOTIFICATION_WORKER_URL
+        sync: false
+      - key: PROMETHEUS_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+
+  - type: web
+    name: blinkut-api-gateway
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./services/api-gateway/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DOWNSTREAM_TIMEOUT_MS
+        value: "45000"
+      - key: CORS_ORIGIN
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: ENABLE_EVAL_ENDPOINTS
+        value: "false"
+      - key: CATALOG_SERVICE_URL
+        sync: false
+      - key: INVENTORY_SERVICE_URL
+        sync: false
+      - key: CHECKOUT_SERVICE_URL
+        sync: false
+      - key: PAYMENT_SERVICE_URL
+        sync: false
+      - key: NOTIFICATION_WORKER_URL
+        sync: false
+      - key: AIOPS_SERVICE_URL
+        sync: false

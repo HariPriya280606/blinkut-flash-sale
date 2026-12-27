@@ -5,7 +5,13 @@ const { Pool } = require('pg');
 async function migrate() {
   const connectionString =
     process.env.DATABASE_URL || 'postgres://blinkut:blinkut_pass@localhost:5432/blinkut';
-  const pool = new Pool({ connectionString });
+  const useSsl =
+    process.env.PG_SSL === 'true' ||
+    /sslmode=require|neon\.tech/i.test(connectionString);
+  const pool = new Pool({
+    connectionString,
+    ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
 
   try {
     await pool.query(`

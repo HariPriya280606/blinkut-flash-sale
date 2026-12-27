@@ -6,6 +6,7 @@ const {
   createPool,
   checkDatabase,
   createRedisClient,
+  isKafkaEnabled,
   createKafkaClient,
   startIdempotentConsumer,
   TOPICS,
@@ -18,7 +19,7 @@ const {
 } = require('@blinkut/shared');
 
 const SERVICE_NAME = 'catalog-service';
-const PORT = envInt('CATALOG_SERVICE_PORT', 3001);
+const PORT = envInt('PORT', envInt('CATALOG_SERVICE_PORT', 3001));
 const CACHE_TTL_SECONDS = envInt('CATALOG_CACHE_TTL_SECONDS', 30);
 const STALE_TTL_SECONDS = envInt('CATALOG_STALE_TTL_SECONDS', 300);
 
@@ -227,6 +228,10 @@ app.use(createErrorHandler(logger));
 let consumerHandle = null;
 
 async function startCatalogConsumer() {
+  if (!isKafkaEnabled()) {
+    logger.info('KAFKA_ENABLED=false; Catalog Kafka consumer paused (reads still served from read model + Redis cache)');
+    return;
+  }
   const kafka = createKafkaClient(SERVICE_NAME);
   try {
     consumerHandle = await startIdempotentConsumer({
