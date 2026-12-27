@@ -321,7 +321,7 @@ export default function App() {
             <span className="label">8 PM Drop</span>
             <strong>{countdown}</strong>
           </div>
-          {audit && (
+          {audit && typeof audit.negative_stock_count === 'number' && typeof audit.oversold_sku_count === 'number' && (
             <div className={`stat-pill ${audit.zero_oversell_verified ? 'ok' : 'danger'}`}>
               <span className="label">Oversell Count</span>
               <strong>{audit.negative_stock_count + audit.oversold_sku_count}</strong>

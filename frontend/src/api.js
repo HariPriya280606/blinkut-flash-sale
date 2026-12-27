@@ -100,7 +100,9 @@ export async function fetchNotifications(token) {
 export async function fetchOversellAudit() {
   const resp = await fetch(`${API_BASE}/api/audit/oversell`);
   const data = await parseJson(resp);
-  if (!resp.ok) return null;
+  if (!resp.ok || typeof data.negative_stock_count !== 'number' || typeof data.oversold_sku_count !== 'number') {
+    return null;
+  }
   return data;
 }
 
