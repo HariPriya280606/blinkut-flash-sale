@@ -226,7 +226,7 @@ services:
       - key: DOWNSTREAM_TIMEOUT_MS
         value: "45000"
       - key: CORS_ORIGIN
-        sync: false
+        value: https://blinkut-flashsale.vercel.app
       - key: REDIS_URL
         sync: false
       - key: JWT_SECRET

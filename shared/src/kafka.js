@@ -28,7 +28,9 @@ function createKafkaClient(clientId) {
   };
 
   if (sslEnabled) {
-    config.ssl = true;
+    config.ssl = {
+      rejectUnauthorized: envBool('KAFKA_SSL_REJECT_UNAUTHORIZED', false),
+    };
   }
 
   if (saslMechanism && saslUsername && saslPassword) {
